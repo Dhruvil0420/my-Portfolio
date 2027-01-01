@@ -1,6 +1,8 @@
 import nodemailer from "nodemailer";
 
 const DEFAULT_RECIPIENT = "dhruvilparmar1819@gmail.com";
+const DEFAULT_BREVO_HOST = "smtp-relay.brevo.com";
+const DEFAULT_BREVO_PORT = 587;
 
 function escapeHtml(value) {
   return String(value)
@@ -19,8 +21,14 @@ function createTransporter() {
     throw new Error("SMTP_USER and SMTP_PASS must be configured to send emails.");
   }
 
+  const host = (process.env.SMTP_HOST || DEFAULT_BREVO_HOST).trim();
+  const port = Number(process.env.SMTP_PORT) || DEFAULT_BREVO_PORT;
+  const secure = port === 465;
+
   return nodemailer.createTransport({
-    service: "gmail",
+    host,
+    port,
+    secure,
     auth: {
       user,
       pass,
@@ -31,7 +39,12 @@ function createTransporter() {
 export async function sendContactEmail({ name, email, subject, message, createdAt }) {
   const transporter = createTransporter();
   const to = process.env.CONTACT_TO_EMAIL || DEFAULT_RECIPIENT;
-  const from = process.env.SMTP_USER;
+  // Brevo requires the From address to be a verified sender email (not the SMTP login ID).
+  const from =
+    process.env.SMTP_FROM ||
+    (process.env.SMTP_USER && !process.env.SMTP_USER.includes("smtp-brevo.com")
+      ? process.env.SMTP_USER
+      : to);
 
   const safeName = escapeHtml(name);
   const safeEmail = escapeHtml(email);
