@@ -1,0 +1,231 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap');
+
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Winter Ice theme tokens */
+:root {
+  --ice-bg: #F4FAFF;
+  --ice-surface: rgba(255, 255, 255, 0.70);
+  --ice-surface-solid: #FFFFFF;
+  --ice-surface-muted: #EBF6FF;
+  --ice-text: #0B2239;
+  --ice-text-muted: #3A5A78;
+  --ice-accent: #0369A1;
+  --ice-accent-hover: #075985;
+  --ice-accent-fg: #FFFFFF;
+  --ice-accent-soft: rgba(3, 105, 161, 0.10);
+  --ice-border: #BAE6FD;
+  --ice-highlight: rgba(255, 255, 255, 0.90);
+  --ice-glow: rgba(14, 165, 233, 0.30);
+  --ice-grid: rgba(3, 105, 161, 0.065);
+  --ice-scroll-thumb: #93C5FD;
+  --ice-scroll-thumb-hover: #0369A1;
+}
+
+.dark {
+  --ice-bg: #061522;
+  --ice-surface: rgba(14, 37, 56, 0.65);
+  --ice-surface-solid: #0E2538;
+  --ice-surface-muted: #0B1F30;
+  --ice-text: #E8F6FF;
+  --ice-text-muted: #9BC0D9;
+  --ice-accent: #7DD3FC;
+  --ice-accent-hover: #BAE6FD;
+  --ice-accent-fg: #061522;
+  --ice-accent-soft: rgba(125, 211, 252, 0.14);
+  --ice-border: #1E4A68;
+  --ice-highlight: rgba(186, 230, 253, 0.16);
+  --ice-glow: rgba(125, 211, 252, 0.35);
+  --ice-grid: rgba(125, 211, 252, 0.06);
+  --ice-scroll-thumb: #1E4A68;
+  --ice-scroll-thumb-hover: #7DD3FC;
+}
+
+@theme {
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
+
+  --color-ice-bg: var(--ice-bg);
+  --color-ice-surface: var(--ice-surface);
+  --color-ice-surface-solid: var(--ice-surface-solid);
+  --color-ice-surface-muted: var(--ice-surface-muted);
+  --color-ice-text: var(--ice-text);
+  --color-ice-text-muted: var(--ice-text-muted);
+  --color-ice-accent: var(--ice-accent);
+  --color-ice-accent-hover: var(--ice-accent-hover);
+  --color-ice-accent-fg: var(--ice-accent-fg);
+  --color-ice-accent-soft: var(--ice-accent-soft);
+  --color-ice-border: var(--ice-border);
+}
+
+/* Winter Ice scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--ice-bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ice-scroll-thumb);
+  border-radius: 999px;
+  border: 2px solid var(--ice-bg);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ice-scroll-thumb-hover);
+}
+
+/* Selection */
+::selection {
+  background: var(--ice-accent-soft);
+  color: var(--ice-accent);
+}
+
+html, body {
+  scroll-behavior: smooth;
+  font-family: var(--font-sans);
+  background-color: var(--ice-bg);
+  color: var(--ice-text);
+  overflow-x: hidden;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Accessible keyboard focus ring with subtle icy glow */
+:focus-visible {
+  outline: 2px solid var(--ice-accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--ice-glow);
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Rich glacial Winter Ice atmospheric background (light & dark) */
+.bg-grid-pattern {
+  background-color: var(--ice-bg);
+  background-image:
+    radial-gradient(ellipse 70% 50% at 15% 0%, rgba(125, 211, 252, 0.34), transparent 65%),
+    radial-gradient(ellipse 60% 45% at 90% 18%, rgba(56, 189, 248, 0.24), transparent 60%),
+    radial-gradient(ellipse 55% 45% at 25% 88%, rgba(186, 230, 253, 0.48), transparent 65%),
+    radial-gradient(ellipse 50% 40% at 82% 82%, rgba(14, 165, 233, 0.16), transparent 60%),
+    linear-gradient(180deg, #E8F4FD 0%, #F4FAFF 45%, #E4F2FC 100%);
+  background-attachment: fixed;
+}
+
+.dark .bg-grid-pattern {
+  background-color: var(--ice-bg);
+  background-image:
+    radial-gradient(ellipse 70% 50% at 15% 0%, rgba(56, 189, 248, 0.16), transparent 65%),
+    radial-gradient(ellipse 60% 45% at 90% 18%, rgba(14, 116, 144, 0.20), transparent 60%),
+    radial-gradient(ellipse 55% 45% at 25% 88%, rgba(3, 105, 161, 0.14), transparent 65%),
+    radial-gradient(ellipse 50% 40% at 82% 82%, rgba(125, 211, 252, 0.10), transparent 60%),
+    linear-gradient(180deg, #061522 0%, #081D2E 50%, #05111C 100%);
+  background-attachment: fixed;
+}
+
+/* Subtle frost grid overlay for the outer app shell */
+.ice-page-grid {
+  background-size: 48px 48px;
+  background-image:
+    linear-gradient(to right, rgba(3, 105, 161, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(3, 105, 161, 0.045) 1px, transparent 1px);
+}
+
+.dark .ice-page-grid {
+  background-image:
+    linear-gradient(to right, rgba(125, 211, 252, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(125, 211, 252, 0.04) 1px, transparent 1px);
+}
+
+/* Frosted glass navbar */
+.glass-nav {
+  background: rgba(244, 250, 255, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--ice-border);
+  box-shadow:
+    inset 0 1px 0 var(--ice-highlight),
+    0 4px 20px -12px rgba(3, 105, 161, 0.22);
+}
+
+.dark .glass-nav {
+  background: rgba(6, 21, 34, 0.72);
+  box-shadow:
+    inset 0 1px 0 var(--ice-highlight),
+    0 4px 24px -10px rgba(0, 0, 0, 0.6);
+}
+
+/* Frosted glass card */
+.ice-card {
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(125, 211, 252, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 12px 32px -14px rgba(3, 105, 161, 0.20),
+    0 2px 6px -2px rgba(3, 105, 161, 0.08);
+}
+
+.dark .ice-card {
+  background: var(--ice-surface);
+  border: 1px solid var(--ice-border);
+  box-shadow:
+    inset 0 1px 0 var(--ice-highlight),
+    0 14px 36px -14px rgba(2, 12, 24, 0.72);
+}
+
+/* Primary accent button with icy hover/focus glow */
+.btn-ice-primary {
+  background-color: var(--ice-accent);
+  color: var(--ice-accent-fg);
+  border: 1px solid transparent;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.btn-ice-primary:hover:not(:disabled) {
+  background-color: var(--ice-accent-hover);
+  box-shadow: 0 0 18px var(--ice-glow);
+}
+
+.btn-ice-primary:focus-visible {
+  box-shadow: 0 0 0 3px var(--ice-glow), 0 0 18px var(--ice-glow);
+}
+
+/* Secondary frosted button with icy hover glow */
+.btn-ice-secondary {
+  background-color: var(--ice-surface);
+  color: var(--ice-text);
+  border: 1px solid var(--ice-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 var(--ice-highlight);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.btn-ice-secondary:hover:not(:disabled) {
+  border-color: var(--ice-accent);
+  box-shadow: 0 0 16px var(--ice-glow), inset 0 1px 0 var(--ice-highlight);
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
