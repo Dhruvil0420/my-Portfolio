@@ -51,6 +51,20 @@ const apiLimiter = rateLimit({
 
 app.use("/api", apiLimiter);
 
+// Friendly root response for health checks / opening the API URL in a browser.
+app.get("/", (req, res) => {
+  res.status(200).json({
+    status: "ok",
+    message: "Portfolio API is running.",
+    endpoints: ["/api/health", "/api/leetcode", "/api/contact"],
+  });
+});
+
+// Silence browser favicon 404 noise on the API domain.
+app.get(["/favicon.ico", "/favicon.png"], (req, res) => {
+  res.status(204).end();
+});
+
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     status: "ok",

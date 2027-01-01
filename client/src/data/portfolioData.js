@@ -351,7 +351,6 @@ export const projectsData = [
 ];
 
 export const achievementsContent = {
-  title: "DSA & Achievements",
   subtitle: "Live LeetCode problem-solving stats, topic breakdown, and recent accepted submissions.",
   badgeLabel: "Live LeetCode Data",
 };

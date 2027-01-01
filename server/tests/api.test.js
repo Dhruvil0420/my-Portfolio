@@ -10,13 +10,13 @@ import { resetLeetCodeControllerState } from "../controllers/leetcodeController.
 describe("Portfolio API", () => {
   let server;
   let baseUrl;
-  let leetCodeServer;
   let leetCodeCalls = 0;
   let leetCodeShouldFail = false;
 
   const cacheStore = new Map();
   const savedMessages = [];
   const originalEnv = { ...process.env };
+  const originalFetch = globalThis.fetch;
   const originalConnect = mongoose.connect;
   const originalFindOne = LeetCodeCache.findOne;
   const originalFindOneAndUpdate = LeetCodeCache.findOneAndUpdate;
@@ -64,25 +64,30 @@ describe("Portfolio API", () => {
   };
 
   before(async () => {
-    // Local mock upstream GraphQL server so tests are deterministic and offline-safe.
-    leetCodeServer = http.createServer((req, res) => {
-      leetCodeCalls += 1;
-      if (leetCodeShouldFail) {
-        res.writeHead(502, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: "Upstream unavailable" }));
-        return;
-      }
-      res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify(sampleUpstreamPayload));
-    });
-    await new Promise((resolve) => leetCodeServer.listen(0, "127.0.0.1", resolve));
-
     process.env.CLIENT_URL = "http://localhost:5173";
     process.env.LEETCODE_USERNAME = "testuser";
     process.env.MONGODB_URI = "mongodb://test-in-memory";
-    process.env.LEETCODE_GRAPHQL_URL = `http://127.0.0.1:${leetCodeServer.address().port}/graphql`;
     delete process.env.SMTP_USER;
     delete process.env.SMTP_PASS;
+
+    // Mock only outgoing LeetCode GraphQL calls so production code has no test URL override.
+    globalThis.fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input?.url || "";
+      if (url === "https://leetcode.com/graphql") {
+        leetCodeCalls += 1;
+        if (leetCodeShouldFail) {
+          return new Response(JSON.stringify({ error: "Upstream unavailable" }), {
+            status: 502,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response(JSON.stringify(sampleUpstreamPayload), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return originalFetch(input, init);
+    };
 
     // Stub Mongoose persistence in-memory.
     mongoose.connect = async () => mongoose;
@@ -114,6 +119,7 @@ describe("Portfolio API", () => {
       return created;
     };
 
+    resetLeetCodeControllerState();
     server = http.createServer(app);
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -121,7 +127,7 @@ describe("Portfolio API", () => {
 
   after(async () => {
     await new Promise((resolve) => server.close(resolve));
-    await new Promise((resolve) => leetCodeServer.close(resolve));
+    globalThis.fetch = originalFetch;
     mongoose.connect = originalConnect;
     LeetCodeCache.findOne = originalFindOne;
     LeetCodeCache.findOneAndUpdate = originalFindOneAndUpdate;
@@ -156,7 +162,7 @@ describe("Portfolio API", () => {
     assert.equal(blockedRes.headers.get("access-control-allow-origin"), null);
   });
 
-  test("GET /api/leetcode fetches live data, caches it, serves stale on failure, and returns 503 with no cache", async () => {
+  test("GET /api/leetcode fetches live data, caches it, serves stale on failure with cooldown, and returns 503 with no cache", async () => {
     // 1. First call hits upstream
     const res1 = await fetch(`${baseUrl}/api/leetcode`);
     const body1 = await res1.json();

@@ -53,6 +53,7 @@ query getUserData($username: String!) {
 }
 `;
 
+const LEETCODE_GRAPHQL_URL = "https://leetcode.com/graphql";
 const REQUEST_TIMEOUT_MS = 12_000;
 const RETRY_DELAY_MS = 600;
 
@@ -156,12 +157,9 @@ export async function fetchLeetCodeData(username) {
     throw new Error("LeetCode username is required.");
   }
 
-  const endpoint =
-    process.env.LEETCODE_GRAPHQL_URL || "https://leetcode.com/graphql";
-
   let payload;
   try {
-    payload = await performGraphQLRequest(endpoint, cleanUsername);
+    payload = await performGraphQLRequest(LEETCODE_GRAPHQL_URL, cleanUsername);
   } catch (firstErr) {
     const shouldRetry =
       firstErr?.name === "AbortError" ||
@@ -171,7 +169,7 @@ export async function fetchLeetCodeData(username) {
     if (!shouldRetry) throw firstErr;
 
     await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-    payload = await performGraphQLRequest(endpoint, cleanUsername);
+    payload = await performGraphQLRequest(LEETCODE_GRAPHQL_URL, cleanUsername);
   }
 
   if (Array.isArray(payload.errors) && payload.errors.length > 0) {

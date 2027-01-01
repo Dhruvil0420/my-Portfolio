@@ -19,7 +19,6 @@
   --ice-border: #BAE6FD;
   --ice-highlight: rgba(255, 255, 255, 0.90);
   --ice-glow: rgba(14, 165, 233, 0.30);
-  --ice-grid: rgba(3, 105, 161, 0.065);
   --ice-scroll-thumb: #93C5FD;
   --ice-scroll-thumb-hover: #0369A1;
 }
@@ -38,7 +37,6 @@
   --ice-border: #1E4A68;
   --ice-highlight: rgba(186, 230, 253, 0.16);
   --ice-glow: rgba(125, 211, 252, 0.35);
-  --ice-grid: rgba(125, 211, 252, 0.06);
   --ice-scroll-thumb: #1E4A68;
   --ice-scroll-thumb-hover: #7DD3FC;
 }
