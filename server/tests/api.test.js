@@ -5,6 +5,7 @@ import mongoose from "mongoose";
 import app from "../app.js";
 import LeetCodeCache from "../models/LeetCodeCache.js";
 import Message from "../models/Message.js";
+import { resetLeetCodeControllerState } from "../controllers/leetcodeController.js";
 
 describe("Portfolio API", () => {
   let server;
@@ -173,7 +174,8 @@ describe("Portfolio API", () => {
     assert.equal(body2.stale, false);
     assert.equal(leetCodeCalls, 1);
 
-    // 3. Expired cache + failing upstream returns stale cached data
+    // 3. Expired cache + failing upstream returns stale cached data and starts 10-min cooldown
+    const callsBeforeFail = leetCodeCalls;
     cacheStore.get("testuser").updatedAt = new Date(
       Date.now() - 7 * 60 * 60 * 1000
     );
@@ -184,9 +186,19 @@ describe("Portfolio API", () => {
     assert.equal(body3.cached, true);
     assert.equal(body3.stale, true);
     assert.equal(body3.solved.all, 10);
+    const callsAfterFail = leetCodeCalls;
+    assert.ok(callsAfterFail > callsBeforeFail);
 
-    // 4. Empty cache + failing upstream returns 503
+    // 4. Subsequent request during 10-min cooldown serves stale cache WITHOUT hitting LeetCode again
+    const resCooldown = await fetch(`${baseUrl}/api/leetcode`);
+    const bodyCooldown = await resCooldown.json();
+    assert.equal(resCooldown.status, 200);
+    assert.equal(bodyCooldown.stale, true);
+    assert.equal(leetCodeCalls, callsAfterFail);
+
+    // 5. Empty cache + failing upstream returns 503
     cacheStore.clear();
+    resetLeetCodeControllerState();
     const res4 = await fetch(`${baseUrl}/api/leetcode`);
     assert.equal(res4.status, 503);
     leetCodeShouldFail = false;

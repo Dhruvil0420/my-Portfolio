@@ -53,7 +53,8 @@ query getUserData($username: String!) {
 }
 `;
 
-const REQUEST_TIMEOUT_MS = 10_000;
+const REQUEST_TIMEOUT_MS = 12_000;
+const RETRY_DELAY_MS = 600;
 
 function extractDifficultyCounts(list = []) {
   const result = { all: 0, easy: 0, medium: 0, hard: 0 };
@@ -104,13 +105,11 @@ function parseSubmissionCalendar(rawCalendar) {
   }
 }
 
-export async function fetchLeetCodeData(username) {
-  if (!username || !username.trim()) {
-    throw new Error("LeetCode username is required.");
-  }
+function isRetryableStatus(status) {
+  return status === 408 || status === 502 || status === 503 || status === 504;
+}
 
-  const endpoint =
-    process.env.LEETCODE_GRAPHQL_URL || "https://leetcode.com/graphql";
+async function performGraphQLRequest(endpoint, username) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
@@ -119,82 +118,123 @@ export async function fetchLeetCodeData(username) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Referer: "https://leetcode.com",
-        "User-Agent": "Mozilla/5.0",
+        Accept: "application/json",
+        Origin: "https://leetcode.com",
+        Referer: `https://leetcode.com/u/${username}/`,
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
       },
       body: JSON.stringify({
         query: LEETCODE_QUERY,
-        variables: { username: username.trim() },
+        variables: { username },
       }),
       signal: controller.signal,
     });
 
     if (!response.ok) {
-      throw new Error(`LeetCode API responded with status ${response.status}`);
+      const err = new Error(`LeetCode API responded with status ${response.status}`);
+      err.status = response.status;
+      throw err;
     }
 
-    const payload = await response.json();
-
-    if (Array.isArray(payload.errors) && payload.errors.length > 0) {
-      const msg = payload.errors.map((e) => e.message).join("; ");
-      throw new Error(`LeetCode GraphQL error: ${msg}`);
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      throw new Error(
+        `LeetCode API returned non-JSON response (${contentType || "unknown content-type"})`
+      );
     }
 
-    const data = payload.data;
-    if (!data?.matchedUser) {
-      throw new Error(`LeetCode user "${username}" not found.`);
-    }
-
-    const { matchedUser, allQuestionsCount, userContestRanking, recentAcSubmissionList } =
-      data;
-
-    const solved = extractDifficultyCounts(
-      matchedUser.submitStatsGlobal?.acSubmissionNum
-    );
-    const totalQuestions = extractDifficultyCounts(allQuestionsCount);
-    const topics = normalizeTopics(matchedUser.tagProblemCounts);
-
-    const calendar = {
-      streak: Number(matchedUser.userCalendar?.streak) || 0,
-      totalActiveDays: Number(matchedUser.userCalendar?.totalActiveDays) || 0,
-      submissionCalendar: parseSubmissionCalendar(
-        matchedUser.userCalendar?.submissionCalendar
-      ),
-    };
-
-    const contestRanking = userContestRanking
-      ? {
-          rating: userContestRanking.rating ?? null,
-          globalRanking: userContestRanking.globalRanking ?? null,
-          totalParticipants: userContestRanking.totalParticipants ?? null,
-          topPercentage: userContestRanking.topPercentage ?? null,
-          attendedContestsCount: userContestRanking.attendedContestsCount ?? 0,
-        }
-      : null;
-
-    const recentSubmissions = Array.isArray(recentAcSubmissionList)
-      ? recentAcSubmissionList.map((item) => ({
-          title: item.title,
-          titleSlug: item.titleSlug,
-          timestamp: Number(item.timestamp) || null,
-          url: item.titleSlug
-            ? `https://leetcode.com/problems/${item.titleSlug}/`
-            : null,
-        }))
-      : [];
-
-    return {
-      username: matchedUser.username,
-      profileUrl: `https://leetcode.com/u/${matchedUser.username}/`,
-      ranking: matchedUser.profile?.ranking ?? null,
-      solved,
-      totalQuestions,
-      topics,
-      calendar,
-      contestRanking,
-      recentSubmissions,
-    };
+    return await response.json();
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+export async function fetchLeetCodeData(username) {
+  const cleanUsername = String(username || "").trim();
+  if (!cleanUsername) {
+    throw new Error("LeetCode username is required.");
+  }
+
+  const endpoint =
+    process.env.LEETCODE_GRAPHQL_URL || "https://leetcode.com/graphql";
+
+  let payload;
+  try {
+    payload = await performGraphQLRequest(endpoint, cleanUsername);
+  } catch (firstErr) {
+    const shouldRetry =
+      firstErr?.name === "AbortError" ||
+      !firstErr?.status ||
+      isRetryableStatus(firstErr.status);
+
+    if (!shouldRetry) throw firstErr;
+
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    payload = await performGraphQLRequest(endpoint, cleanUsername);
+  }
+
+  if (Array.isArray(payload.errors) && payload.errors.length > 0) {
+    const msg = payload.errors.map((e) => e.message).join("; ");
+    throw new Error(`LeetCode GraphQL error: ${msg}`);
+  }
+
+  const data = payload.data;
+  if (!data?.matchedUser) {
+    throw new Error(`LeetCode user "${cleanUsername}" not found.`);
+  }
+
+  const {
+    matchedUser,
+    allQuestionsCount,
+    userContestRanking,
+    recentAcSubmissionList,
+  } = data;
+
+  const solved = extractDifficultyCounts(
+    matchedUser.submitStatsGlobal?.acSubmissionNum
+  );
+  const totalQuestions = extractDifficultyCounts(allQuestionsCount);
+  const topics = normalizeTopics(matchedUser.tagProblemCounts);
+
+  const calendar = {
+    streak: Number(matchedUser.userCalendar?.streak) || 0,
+    totalActiveDays: Number(matchedUser.userCalendar?.totalActiveDays) || 0,
+    submissionCalendar: parseSubmissionCalendar(
+      matchedUser.userCalendar?.submissionCalendar
+    ),
+  };
+
+  const contestRanking = userContestRanking
+    ? {
+        rating: userContestRanking.rating ?? null,
+        globalRanking: userContestRanking.globalRanking ?? null,
+        totalParticipants: userContestRanking.totalParticipants ?? null,
+        topPercentage: userContestRanking.topPercentage ?? null,
+        attendedContestsCount: userContestRanking.attendedContestsCount ?? 0,
+      }
+    : null;
+
+  const recentSubmissions = Array.isArray(recentAcSubmissionList)
+    ? recentAcSubmissionList.map((item) => ({
+        title: item.title,
+        titleSlug: item.titleSlug,
+        timestamp: Number(item.timestamp) || null,
+        url: item.titleSlug
+          ? `https://leetcode.com/problems/${item.titleSlug}/`
+          : null,
+      }))
+    : [];
+
+  return {
+    username: matchedUser.username,
+    profileUrl: `https://leetcode.com/u/${matchedUser.username}/`,
+    ranking: matchedUser.profile?.ranking ?? null,
+    solved,
+    totalQuestions,
+    topics,
+    calendar,
+    contestRanking,
+    recentSubmissions,
+  };
 }

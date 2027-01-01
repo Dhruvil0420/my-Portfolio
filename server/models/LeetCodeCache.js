@@ -17,6 +17,10 @@ const leetCodeCacheSchema = new mongoose.Schema(
       required: true,
       default: Date.now,
     },
+    lastFailureAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     versionKey: false,

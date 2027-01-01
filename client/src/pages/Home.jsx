@@ -202,7 +202,7 @@ export default function Home() {
                 <img
                   src={personalInfo.avatar}
                   alt={`Portrait of ${personalInfo.name}`}
-                  className="w-full h-full object-cover object-top rounded-full"
+                  className="w-full h-full object-cover object-center rounded-full"
                 />
               </div>
             </motion.div>
